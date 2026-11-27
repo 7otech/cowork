@@ -33,7 +33,14 @@ docker compose up -d --build
 
 镜像构建使用阿里云 Debian 软件源与 crates 源，npm 使用阿里巴巴 `registry.npmmirror.com`，加速国内依赖下载。
 
-独立 `nginx` 服务作为统一反向代理：官网流量转发至 `frontend`，管理后台流量转发至 `admin`。`frontend` 和 `admin` 仅在 Compose 内网暴露端口，不直接发布到宿主机；外部访问地址保持不变。
+独立 `nginx` 服务作为统一反向代理：官网静态页面转发至 `frontend`，管理后台页面转发至 `admin`，两个入口的 `/api/*` 请求均直接转发至 `backend:3000`。`frontend` 和 `admin` 仅在 Compose 内网暴露端口，不直接发布到宿主机；外部访问地址保持不变。
+
+### API 访问路径
+
+- 官网使用相对路径 `fetch('/api/project-requests')` 提交需求。
+- 管理后台 Axios 使用 `baseURL: '/api'` 调用登录、统计和需求管理接口。
+- 浏览器请求 `http://localhost:8080/api/*` 或 `http://localhost:8081/api/*` 时，由统一 `nginx` 服务通过 Docker 内网服务名转发到 `http://backend:3000/api/*`。
+- 前端静态资源与 API 共用站点入口，因此生产环境不需要跨域配置。Vite 本地开发服务器仍将 `/api` 直接代理到 `localhost:3000`。
 
 启动后访问：
 

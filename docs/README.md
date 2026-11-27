@@ -8,4 +8,5 @@
 mysql volume挂载到data目录下，./data/mysql:/var/lib/mysql
 Dockerfile中的apt-get和npm等使用aliyun镜像加速
 docker-compose增加nginx服务
+frontend和admin服务如何访问api的？backend服务在nginx服务中配置反向代理
 ```

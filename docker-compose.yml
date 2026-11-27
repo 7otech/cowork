@@ -73,6 +73,8 @@ services:
       - "${FRONTEND_PORT:-8080}:80"
       - "${ADMIN_PORT:-8081}:8081"
     depends_on:
+      backend:
+        condition: service_healthy
       frontend:
         condition: service_started
       admin:
