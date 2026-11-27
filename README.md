@@ -1,53 +1,147 @@
-# 七橙科技企业官网
+# 七橙科技官网与项目需求管理系统
 
-北京七橙科技有限公司软件定制开发服务官网。使用 React、TypeScript 和 Vite 构建，包含完整响应式布局与浏览器交互测试。
+面向北京七橙科技有限公司的全栈网站，包含软件定制开发官网、项目需求 API、MySQL 数据库和 Vue 管理后台。
 
-## 本地启动
+## 项目结构
+
+```text
+frontend/   React + TypeScript + Vite 企业官网
+admin/      Vue 3 + Element Plus + Vite 管理后台
+backend/    Rust + Axum + SQLx REST API
+docker-compose.yml
+.env.example
+```
+
+官网提交的项目需求通过 Rust API 写入 MySQL。管理后台提供真实统计、最近需求、关键词搜索、状态筛选、分页、需求详情、跟进状态和内部备注管理。
+
+## Docker Compose 一键部署
+
+### 1. 配置环境变量
 
 ```bash
+cp .env.example .env
+```
+
+编辑 `.env`，替换所有数据库密码、管理后台密码和 JWT 密钥。这些值没有不安全的默认密码，未配置时 Compose 会拒绝启动。`MYSQL_PASSWORD` 请使用 URL 安全字符。
+
+### 2. 构建并启动
+
+```bash
+docker compose up -d --build
+```
+
+启动后访问：
+
+| 服务 | 地址 |
+| --- | --- |
+| 企业官网 | http://localhost:8080 |
+| 管理后台 | http://localhost:8081 |
+| API 健康检查 | http://localhost:3000/health |
+
+管理账号由 `.env` 中的 `ADMIN_USERNAME` 和 `ADMIN_PASSWORD` 决定。
+
+### 3. 运维命令
+
+```bash
+# 查看服务状态
+docker compose ps
+
+# 查看日志
+docker compose logs -f backend
+docker compose logs -f mysql
+
+# 停止服务（保留数据库）
+docker compose down
+
+# 更新并重新构建
+docker compose up -d --build
+
+# 备份数据库（密码从环境变量读取，避免进入 shell 历史）
+docker compose exec mysql sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' > backup.sql
+```
+
+MySQL 数据持久化在 `mysql_data` 卷中。`docker compose down -v` 会删除全部业务数据，请勿在日常部署中使用。
+
+生产环境应在官网和管理后台前配置 HTTPS，限制管理后台访问来源，并定期备份数据库。MySQL 和 API 的宿主机端口仅绑定 `127.0.0.1`；公网入口只有官网与管理后台的 Nginx 服务。
+
+## 本地开发
+
+### 数据库与后端
+
+```bash
+cp .env.example .env
+# 编辑 .env 后启动 MySQL
+docker compose up -d mysql
+
+cd backend
+cp .env.example .env
+# 将 .env 中密码改为与根目录一致
+cargo run
+```
+
+后端监听 `http://localhost:3000`，启动时自动执行 `backend/migrations/` 中的数据库迁移。
+
+### 官网
+
+```bash
+cd frontend
 npm install
 npm run dev
 ```
 
-默认访问：`http://localhost:5173`
-
-## 构建与预览
+访问 `http://localhost:5173`，Vite 将 `/api` 代理到 Rust 后端。
 
 ```bash
 npm run build
-npm run preview
-```
-
-生产文件生成在 `dist/`，可部署到静态网站托管服务。
-
-## 浏览器测试
-
-测试使用本机 Chrome，首次运行前请确保已安装 Google Chrome。
-
-```bash
 npm run test:e2e
 ```
 
-覆盖桌面端与移动端导航、方案切换、FAQ、需求单生成和下载。测试截图保存在 `artifacts/`。
+浏览器测试使用本机 Chrome，并通过路由模拟 API。
 
-## 页面内容
+### Docker 全链路测试
 
-- 七阶段交互式产品蓝图
-- 六类软件定制开发服务
-- 三组典型解决方案示意
-- 七步合作流程与公司介绍
-- 常见问题折叠面板
-- 项目需求单生成、复制与本地下载
+Compose 服务启动后，在根目录执行：
 
-## 上线前配置
+```bash
+set -a && source .env && set +a
+cd frontend
+npm run test:docker
+```
 
-当前咨询表单仅在浏览器本地整理需求，不会上传或发送信息，也不会保存到服务器。如需在线收集商机，请将 `src/App.tsx` 中的 `generateBrief` 接入经过鉴权与校验的表单 API，并补充隐私政策、公司联系方式与备案信息。
+测试会真实创建一条带唯一名称的测试需求，验证未授权拦截、MySQL 持久化、管理后台登录、详情查看与状态更新。测试数据会保留在本地数据库中，便于核查。
 
-页面中的业务界面均为方案示意，不代表真实客户案例。上线前可根据实际情况替换案例内容。
+### 管理后台
 
-## 主要文件
+```bash
+cd admin
+npm install
+npm run dev
+npm run build
+```
 
-- `src/App.tsx`：页面内容与交互
-- `src/styles.css`：品牌样式与响应式布局
-- `tests/website.spec.ts`：Playwright 浏览器测试
-- `public/favicon.svg`：七瓣品牌图标
+访问 `http://localhost:5174`，开发代理同样指向 `http://localhost:3000`。
+
+## API
+
+公开接口：
+
+- `POST /api/project-requests`：创建项目需求
+- `GET /health`：API 与数据库健康检查
+
+管理接口（除登录外均需 `Authorization: Bearer <token>`）：
+
+- `POST /api/admin/login`
+- `GET /api/admin/stats`
+- `GET /api/admin/project-requests/recent`
+- `GET /api/admin/project-requests?page=1&page_size=10&status=&keyword=`
+- `GET /api/admin/project-requests/{id}`
+- `PATCH /api/admin/project-requests/{id}`
+
+需求状态：`pending`（待跟进）、`contacted`（已联系）、`completed`（已完成）、`closed`（已关闭）。
+
+## 上线前内容检查
+
+- 补充真实公司联系方式、隐私政策和备案信息。
+- 当前业务界面为解决方案示意，不应作为真实客户案例宣传。
+- 修改默认端口、数据库密码、后台密码和 JWT 密钥。
+- 配置正式域名、HTTPS、数据库备份和日志留存策略。

@@ -3,6 +3,10 @@ dist/
 artifacts/
 test-results/
 playwright-report/
-*.local
+target/
 *.tsbuildinfo
+*.local
+.env
+.env.*
+!.env.example
 .DS_Store

@@ -2,6 +2,11 @@ import { expect, test } from '@playwright/test'
 
 test('desktop content and primary interactions work', async ({ page }) => {
   const errors: string[] = []
+  let submittedPayload: Record<string, string> | undefined
+  await page.route('**/api/project-requests', async route => {
+    submittedPayload = route.request().postDataJSON()
+    await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'test-request-001' }) })
+  })
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
   await expect(page).toHaveTitle(/七橙科技/)
@@ -28,8 +33,10 @@ test('desktop content and primary interactions work', async ({ page }) => {
   await page.locator('select[name="type"]').selectOption({ label: '企业管理系统' })
   await page.locator('select[name="budget"]').selectOption({ label: '10–30 万元' })
   await page.locator('textarea[name="detail"]').fill('希望定制一套客户与订单管理系统，支持多人协作和角色权限管理。')
-  await page.getByRole('button', { name: '生成我的项目需求单' }).click()
+  await page.getByRole('button', { name: '提交项目需求' }).click()
   await expect(page.getByText('需求单已生成', { exact: true })).toBeVisible()
+  expect(submittedPayload).toMatchObject({ name: '测试用户', project_type: '企业管理系统', budget: '10–30 万元' })
+  await expect(page.locator('.brief-result pre')).toContainText('test-request-001')
   await expect(page.locator('.brief-result pre')).toContainText('测试用户')
   await expect(page.locator('.brief-result pre')).toContainText('企业管理系统')
 
@@ -42,6 +49,22 @@ test('desktop content and primary interactions work', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('submission failures keep the completed form intact', async ({ page }) => {
+  await page.route('**/api/project-requests', route => route.fulfill({
+    status: 503,
+    contentType: 'application/json',
+    body: JSON.stringify({ message: '服务暂时不可用，请稍后重试' }),
+  }))
+  await page.goto('/#contact')
+  await page.locator('input[name="name"]').fill('测试用户')
+  await page.locator('input[name="contact"]').fill('test@example.com')
+  await page.locator('select[name="type"]').selectOption({ label: 'AI 应用集成' })
+  await page.locator('textarea[name="detail"]').fill('希望建设一个带权限控制和答案来源的企业知识助手。')
+  await page.getByRole('button', { name: '提交项目需求' }).click()
+  await expect(page.getByRole('alert')).toHaveText('服务暂时不可用，请稍后重试')
+  await expect(page.locator('input[name="name"]')).toHaveValue('测试用户')
+  await expect(page.locator('textarea[name="detail"]')).toHaveValue('希望建设一个带权限控制和答案来源的企业知识助手。')
+})
 test('mobile navigation and layout work without horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')

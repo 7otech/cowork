@@ -220,6 +220,8 @@ function App() {
   const [openFaq, setOpenFaq] = useState(0)
   const [brief, setBrief] = useState('')
   const [copied, setCopied] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
   const [formValues, setFormValues] = useState({ name: '', contact: '', type: '', budget: '', detail: '' })
   const currentSolution = solutions[solutionIndex]
 
@@ -240,18 +242,36 @@ function App() {
     }
   }
 
-  const generateBrief = (event: FormEvent<HTMLFormElement>) => {
+  const generateBrief = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const name = String(form.get('name') || '')
     const contact = String(form.get('contact') || '')
     const type = String(form.get('type') || '')
-    const budget = String(form.get('budget') || '待沟通')
+    const budget = String(form.get('budget') || '')
     const detail = String(form.get('detail') || '')
-    setFormValues({ name, contact, type, budget: String(form.get('budget') || ''), detail })
-    const date = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
-    setBrief(`七橙科技 · 项目需求单\n生成日期：${date}\n\n联系人：${name}\n联系方式：${contact}\n项目类型：${type}\n预算范围：${budget}\n\n需求描述：\n${detail}\n\n建议下一步：\n1. 准备现有业务流程或参考资料；\n2. 确认核心用户与必须优先实现的功能；\n3. 与产品顾问进行一次需求梳理沟通。\n\n本需求单由网站在本地生成，信息未自动发送。`)
-    setCopied(false)
+    setFormValues({ name, contact, type, budget, detail })
+    setSubmitError('')
+    setIsSubmitting(true)
+
+    try {
+      const response = await fetch('/api/project-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, contact, project_type: type, budget, detail }),
+      })
+      const result = await response.json().catch(() => ({})) as { id?: string; message?: string }
+      if (!response.ok || !result.id) {
+        throw new Error(result.message || '服务暂时不可用，请稍后重试。你填写的内容已保留。')
+      }
+      const date = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+      setBrief(`七橙科技 · 项目需求单\n需求编号：${result.id}\n提交日期：${date}\n\n联系人：${name}\n联系方式：${contact}\n项目类型：${type}\n预算范围：${budget || '待沟通'}\n\n需求描述：\n${detail}\n\n建议下一步：\n1. 准备现有业务流程或参考资料；\n2. 确认核心用户与必须优先实现的功能；\n3. 与产品顾问进行一次需求梳理沟通。\n\n本需求已提交至七橙科技项目需求系统。`)
+      setCopied(false)
+    } catch (error) {
+      setSubmitError(error instanceof Error && !(error instanceof TypeError) ? error.message : '无法连接到服务器，请检查网络后重试。你填写的内容已保留。')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const copyBrief = async () => {
@@ -377,7 +397,7 @@ function App() {
           <div className="container contact-grid">
             <div className="contact-copy"><span className="section-index">开始一个项目</span><h2>下一个好软件，<br />从一次认真沟通开始。</h2><p>不用准备完整的需求文档。告诉我们你的想法、遇到的问题，或正在使用的系统，先迈出第一步。</p><div className="contact-points"><span><CheckCircle2 size={20} />梳理核心需求与优先级</span><span><CheckCircle2 size={20} />明确适合的实现路径</span><span><CheckCircle2 size={20} />形成清晰的项目沟通材料</span></div><div className="contact-location"><Building2 size={20} /><div><b>北京七橙科技有限公司</b><span>立足北京 · 面向全国提供服务</span></div></div></div>
             <div className="brief-card">
-              {!brief ? <form onSubmit={generateBrief}><div className="brief-card-heading"><div><span>项目需求单</span><h3>先简单介绍一下你的项目</h3></div><FileText size={27} /></div><div className="form-row"><label>怎么称呼你<input name="name" required autoComplete="name" placeholder="你的称呼" defaultValue={formValues.name} /></label><label>如何联系你<input name="contact" required autoComplete="tel" placeholder="手机号或邮箱" defaultValue={formValues.contact} /></label></div><div className="form-row"><label>项目类型<select name="type" required defaultValue={formValues.type}><option value="" disabled>请选择项目类型</option><option>企业管理系统</option><option>小程序 / 移动应用</option><option>网站 / 电商平台</option><option>AI 应用集成</option><option>数据整合与可视化</option><option>现有系统升级</option><option>其他定制需求</option></select></label><label>预算范围（选填）<select name="budget" defaultValue={formValues.budget}><option value="">暂不确定</option><option>5 万元以内</option><option>5–10 万元</option><option>10–30 万元</option><option>30–50 万元</option><option>50 万元以上</option></select></label></div><label>想解决什么问题？<textarea name="detail" required minLength={10} rows={4} defaultValue={formValues.detail} placeholder="例如：我们目前用表格管理客户和订单，希望做一套支持多人协作、权限管理的系统……" /></label><button className="button button--orange brief-submit" type="submit">生成我的项目需求单<ArrowRight size={18} /></button><p className="form-note"><ShieldCheck size={14} />信息仅在你的浏览器中处理，不会自动上传或发送。</p></form> : <div className="brief-result"><span className="result-icon"><Check size={30} /></span><span className="section-index">需求单已生成</span><h3>好的开始，已经成功一半。</h3><p>需求单已在本地整理完成。你可以复制内容发给项目团队，或下载保存后用于商务沟通。</p><pre>{brief}</pre><div className="result-actions"><button className="button button--orange" onClick={copyBrief}>{copied ? <Check size={17} /> : <Copy size={17} />}{copied ? '已复制需求单' : '复制需求单'}</button><button className="button button--outline" onClick={downloadBrief}><Download size={17} />下载需求单</button></div><button className="edit-brief" onClick={() => setBrief('')}>返回修改需求</button></div>}
+              {!brief ? <form onSubmit={generateBrief}><div className="brief-card-heading"><div><span>项目需求单</span><h3>先简单介绍一下你的项目</h3></div><FileText size={27} /></div><div className="form-row"><label>怎么称呼你<input name="name" required autoComplete="name" placeholder="你的称呼" defaultValue={formValues.name} /></label><label>如何联系你<input name="contact" required autoComplete="tel" placeholder="手机号或邮箱" defaultValue={formValues.contact} /></label></div><div className="form-row"><label>项目类型<select name="type" required defaultValue={formValues.type}><option value="" disabled>请选择项目类型</option><option>企业管理系统</option><option>小程序 / 移动应用</option><option>网站 / 电商平台</option><option>AI 应用集成</option><option>数据整合与可视化</option><option>现有系统升级</option><option>其他定制需求</option></select></label><label>预算范围（选填）<select name="budget" defaultValue={formValues.budget}><option value="">暂不确定</option><option>5 万元以内</option><option>5–10 万元</option><option>10–30 万元</option><option>30–50 万元</option><option>50 万元以上</option></select></label></div><label>想解决什么问题？<textarea name="detail" required minLength={10} rows={4} defaultValue={formValues.detail} placeholder="例如：我们目前用表格管理客户和订单，希望做一套支持多人协作、权限管理的系统……" /></label>{submitError && <p className="form-error" role="alert">{submitError}</p>}<button className="button button--orange brief-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? '正在提交…' : '提交项目需求'}<ArrowRight size={18} /></button><p className="form-note"><ShieldCheck size={14} />提交后将保存至项目需求系统，用于后续项目沟通。</p></form> : <div className="brief-result"><span className="result-icon"><Check size={30} /></span><span className="section-index">需求单已生成</span><h3>好的开始，已经成功一半。</h3><p>需求已提交至项目需求系统。你可以复制或下载需求单，用于后续项目沟通。</p><pre>{brief}</pre><div className="result-actions"><button className="button button--orange" onClick={copyBrief}>{copied ? <Check size={17} /> : <Copy size={17} />}{copied ? '已复制需求单' : '复制需求单'}</button><button className="button button--outline" onClick={downloadBrief}><Download size={17} />下载需求单</button></div><button className="edit-brief" onClick={() => setBrief('')}>返回修改需求</button></div>}
             </div>
           </div>
         </section>
