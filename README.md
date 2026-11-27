@@ -8,6 +8,7 @@
 frontend/   React + TypeScript + Vite 企业官网
 admin/      Vue 3 + Element Plus + Vite 管理后台
 backend/    Rust + Axum + SQLx REST API
+deploy/     统一 Nginx 反向代理配置
 docker-compose.yml
 .env.example
 ```
@@ -31,6 +32,8 @@ docker compose up -d --build
 ```
 
 镜像构建使用阿里云 Debian 软件源与 crates 源，npm 使用阿里巴巴 `registry.npmmirror.com`，加速国内依赖下载。
+
+独立 `nginx` 服务作为统一反向代理：官网流量转发至 `frontend`，管理后台流量转发至 `admin`。`frontend` 和 `admin` 仅在 Compose 内网暴露端口，不直接发布到宿主机；外部访问地址保持不变。
 
 启动后访问：
 
