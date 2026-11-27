@@ -30,6 +30,8 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
+镜像构建使用阿里云 Debian 软件源与 crates 源，npm 使用阿里巴巴 `registry.npmmirror.com`，加速国内依赖下载。
+
 启动后访问：
 
 | 服务 | 地址 |
@@ -60,7 +62,7 @@ docker compose up -d --build
 docker compose exec mysql sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' > backup.sql
 ```
 
-MySQL 数据持久化在 `mysql_data` 卷中。`docker compose down -v` 会删除全部业务数据，请勿在日常部署中使用。
+MySQL 数据通过 `./data/mysql:/var/lib/mysql` 持久化到项目目录，数据库文件已被 Git 忽略。`docker compose down` 不会删除该目录；请勿直接删除 `data/mysql`，并定期使用备份命令保存业务数据。
 
 生产环境应在官网和管理后台前配置 HTTPS，限制管理后台访问来源，并定期备份数据库。MySQL 和 API 的宿主机端口仅绑定 `127.0.0.1`；公网入口只有官网与管理后台的 Nginx 服务。
 

@@ -1,0 +1,38 @@
+⏺ 重构与 Docker 部署已完成，四个服务均已启动并验证。
+
+  访问地址
+
+  - 企业官网：http://localhost:8080
+  - 管理后台：http://localhost:8081
+  - API 健康检查：http://localhost:3000/health
+  - 管理账号和密码见本地 .env 中的 ADMIN_USERNAME、ADMIN_PASSWORD
+
+  项目结构
+
+  frontend/   React + Vite 企业官网
+  admin/      Vue 3 + Element Plus 管理后台
+  backend/    Rust + Axum + SQLx API
+  docker-compose.yml
+  .env.example
+
+  已实现
+
+  - 官网项目需求真实写入 MySQL，不再仅保存在浏览器
+  - 数据库自动迁移与持久化数据卷
+  - JWT 管理端鉴权及未授权访问拦截
+  - 需求统计、最近需求、搜索、状态筛选和分页
+  - UUID 需求详情、跟进状态与管理员备注
+  - 提交参数校验、请求体限制及公开接口频率限制
+  - 官网与管理后台 Nginx 反向代理
+  - 数据库 UTC 时间与北京时间“今日新增”统计
+
+  验证结果
+
+  - Docker 全链路浏览器测试：通过
+  - 官网桌面端、移动端及异常提交测试：3 项通过
+  - Rust 编译、Clippy、单元测试：通过
+  - Vue 与 React 生产构建：通过
+  - 官网、管理后台、健康检查：均返回 HTTP 200
+  - 自动化测试数据已清理
+
+  正式部署前请修改 .env 中的本地测试密码和 JWT 密钥，并配置 HTTPS、正式域名及数据库备份。
