@@ -5,4 +5,5 @@
 将claude.md改为中文
 增加readme.md文件
 重构项目，将前端代码放入frontend目录下，增加后端代码和管理后台，项目需求保存到数据库中，后端代码使用rust，管理后台使用vue+vite+element-plus，数据库使用mysql，使用docker-compose部署
+mysql volume挂载到data目录下，./data/mysql:/var/lib/mysql
 ```
