@@ -3,13 +3,15 @@ import { expect, test } from '@playwright/test'
 const adminUsername = process.env.ADMIN_USERNAME || 'admin'
 const adminPassword = process.env.ADMIN_PASSWORD
 const adminBaseURL = process.env.E2E_ADMIN_URL || 'http://127.0.0.1:8081'
+const apiBaseURL = (process.env.E2E_API_URL || 'http://127.0.0.1:3000').replace(/\/$/, '')
+const testPrefix = process.env.E2E_TEST_PREFIX || 'Docker集成测试'
 
 test('website request persists and can be processed in the admin app', async ({ page, request }) => {
   test.skip(!adminPassword, 'Set ADMIN_PASSWORD to run Docker integration tests')
 
-  const unique = `Docker集成测试-${Date.now()}`
+  const unique = `${testPrefix}-${Date.now()}`
   const detail = '用于验证官网、Rust API、MySQL 与 Vue 管理后台完整链路的自动化测试需求。'
-  const unauthorized = await request.get('http://127.0.0.1:3000/api/admin/project-requests')
+  const unauthorized = await request.get(`${apiBaseURL}/api/admin/project-requests`)
   expect(unauthorized.status()).toBe(401)
 
   await page.goto('/#contact')
@@ -24,13 +26,13 @@ test('website request persists and can be processed in the admin app', async ({ 
   const id = brief.match(/需求编号：([0-9a-f-]+)/)?.[1]
   expect(id).toBeTruthy()
 
-  const login = await request.post('http://127.0.0.1:3000/api/admin/login', {
+  const login = await request.post(`${apiBaseURL}/api/admin/login`, {
     data: { username: adminUsername, password: adminPassword },
   })
   expect(login.ok()).toBe(true)
   const { token } = await login.json()
   const headers = { Authorization: `Bearer ${token}` }
-  const list = await request.get(`http://127.0.0.1:3000/api/admin/project-requests?keyword=${encodeURIComponent(unique)}`, { headers })
+  const list = await request.get(`${apiBaseURL}/api/admin/project-requests?keyword=${encodeURIComponent(unique)}`, { headers })
   expect(list.ok()).toBe(true)
   const listBody = await list.json()
   expect(listBody.total).toBe(1)
@@ -54,7 +56,7 @@ test('website request persists and can be processed in the admin app', async ({ 
   await page.getByRole('button', { name: '保存跟进信息' }).click()
   await expect(page.getByText('跟进信息已保存')).toBeVisible()
 
-  const updated = await request.get(`http://127.0.0.1:3000/api/admin/project-requests/${id}`, { headers })
+  const updated = await request.get(`${apiBaseURL}/api/admin/project-requests/${id}`, { headers })
   expect((await updated.json()).status).toBe('completed')
   await page.screenshot({ path: 'artifacts/docker-admin-request.png', fullPage: true })
 })
